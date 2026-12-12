@@ -1,0 +1,479 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#000000">
+<title>Duo</title>
+<script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<style>
+:root{--bg:#000;--card:#262626;--line:#262626;--txt:#fafafa;--mute:#a8a8a8;--blue:#0095f6;--grad:linear-gradient(135deg,#7b3ff2,#a33cf5 55%,#c13cd9);--ok:#31d158;--bad:#ff3040}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;background:var(--bg);color:var(--txt);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif}
+button{font-family:inherit;border:0;cursor:pointer;color:inherit;background:none}
+input{font-family:inherit;border:0;outline:0;color:var(--txt);background:none;font-size:16px;min-width:0}
+svg{width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+
+.screen{display:none;height:100dvh;flex-direction:column;max-width:560px;margin:0 auto;position:relative}
+.screen.on{display:flex}
+.av{border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:600;color:#fff;flex-shrink:0}
+
+/* login */
+.login{margin:auto;width:100%;padding:28px;text-align:center}
+.logo{font-size:44px;font-weight:700;font-style:italic;letter-spacing:-1px;background:linear-gradient(45deg,#feda75,#fa7e1e,#d62976,#962fbf,#4f5bd5);-webkit-background-clip:text;background-clip:text;color:transparent;margin-bottom:8px}
+.login p{color:var(--mute);font-size:14px;margin-bottom:22px}
+.field{background:var(--card);border-radius:12px;padding:14px;width:100%;text-align:left;margin-bottom:12px}
+.btn{background:var(--blue);color:#fff;border-radius:10px;padding:13px;width:100%;font-weight:600;font-size:15px}
+.btn:disabled{opacity:.5}
+
+/* home */
+.top{display:flex;align-items:center;justify-content:space-between;padding:14px 18px 6px}
+.top h1{font-size:22px;font-weight:700}
+.search{margin:8px 16px 4px;background:var(--card);border-radius:12px;display:flex;align-items:center;padding:0 6px 0 12px;height:40px;gap:8px}
+.search input{flex:1;font-size:15px}
+.search button{color:var(--blue);font-weight:600;font-size:14px;padding:8px}
+.sec{padding:14px 18px 6px;font-weight:700;font-size:16px}
+.list{flex:1;overflow:auto}
+.item{display:flex;align-items:center;gap:12px;padding:10px 18px}
+.item:active{background:#121212}
+.item .t{flex:1;min-width:0}
+.item b{font-weight:600;font-size:15px;display:block}
+.item span.s{color:var(--mute);font-size:13px;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ring{position:relative}
+.ring i{position:absolute;right:0;bottom:0;width:14px;height:14px;background:var(--ok);border:2.5px solid #000;border-radius:50%}
+.empty{color:var(--mute);text-align:center;padding:48px 32px;font-size:14px;line-height:1.5}
+.hint{color:var(--mute);font-size:12px;text-align:center;padding:10px 16px calc(10px + env(safe-area-inset-bottom))}
+
+/* chat header */
+.chead{display:flex;align-items:center;gap:10px;padding:10px 12px;border-bottom:1px solid #1a1a1a}
+.chead .who{flex:1;min-width:0;line-height:1.2}
+.chead .who b{font-size:15px;font-weight:600;display:block}
+.chead .who span{font-size:12px;color:var(--mute)}
+.ib{width:40px;height:40px;display:flex;align-items:center;justify-content:center;border-radius:50%}
+.ib.on{color:#c13cd9}
+.jambar{display:none;align-items:center;gap:8px;margin:8px 12px 0;padding:9px 14px;border-radius:12px;background:var(--grad);font-size:13px;font-weight:600}
+.jambar.on{display:flex}
+.jambar .eq{display:flex;gap:2px;align-items:flex-end;height:14px}
+.jambar .eq u{width:3px;background:#fff;border-radius:2px;animation:eq 0.9s infinite ease-in-out}
+.jambar .eq u:nth-child(2){animation-delay:.2s}.jambar .eq u:nth-child(3){animation-delay:.4s}
+@keyframes eq{0%,100%{height:4px}50%{height:14px}}
+
+/* messages */
+.msgs{flex:1;overflow:auto;padding:14px 12px;display:flex;flex-direction:column;gap:3px}
+.hero{text-align:center;padding:20px 0 24px;display:flex;flex-direction:column;align-items:center;gap:6px}
+.hero b{font-size:18px}.hero span{color:var(--mute);font-size:13px}
+.m{max-width:75%;padding:9px 14px;border-radius:22px;font-size:15px;line-height:1.3;word-wrap:break-word;white-space:pre-wrap}
+.m.me{align-self:flex-end;background:var(--grad);color:#fff}
+.m.them{align-self:flex-start;background:var(--card)}
+.m.big{background:none;font-size:42px;padding:0}
+.sys{align-self:center;color:var(--mute);font-size:12px;padding:8px 0}
+
+/* chat bar */
+.bar{display:flex;align-items:center;gap:8px;margin:6px 12px calc(10px + env(safe-area-inset-bottom));padding:5px 6px 5px 5px;border:1px solid #363636;border-radius:26px;background:#0a0a0a}
+.bar .cam{width:38px;height:38px;border-radius:50%;background:var(--grad);display:flex;align-items:center;justify-content:center;color:#fff;flex-shrink:0}
+.bar .cam svg{width:20px;height:20px}
+.bar input{flex:1;padding:8px 4px;font-size:15px}
+.bar .snd{padding:8px 12px;font-weight:600;color:var(--blue);font-size:15px;min-width:52px;text-align:center}
+
+/* sheet (Jam) */
+.back{position:fixed;inset:0;background:#0009;opacity:0;pointer-events:none;transition:.25s;z-index:20}
+.back.on{opacity:1;pointer-events:auto}
+.sheet{position:fixed;left:0;right:0;bottom:0;max-width:560px;margin:0 auto;background:#1c1c1e;border-radius:20px 20px 0 0;padding:10px 18px calc(22px + env(safe-area-inset-bottom));transform:translateY(105%);transition:transform .3s;z-index:21;max-height:88dvh;overflow:auto}
+.sheet.on{transform:none}
+.grab{width:40px;height:4px;border-radius:2px;background:#555;margin:0 auto 14px}
+.sheet h2{font-size:18px;text-align:center}
+.sheet .sub{color:var(--mute);font-size:13px;text-align:center;margin:4px 0 14px}
+.pair{display:flex;justify-content:center;align-items:center;margin-bottom:14px}
+.pair .av{border:3px solid #1c1c1e}
+.pair .av+.av{margin-left:-14px}
+.jrow{display:flex;gap:8px;align-items:center;background:#2c2c2e;border-radius:12px;padding:4px 4px 4px 12px}
+.jrow input{flex:1;font-size:15px}
+.jrow button{background:var(--grad);color:#fff;border-radius:9px;padding:10px 16px;font-weight:600}
+#yt{width:100%;aspect-ratio:16/9;border-radius:12px;overflow:hidden;margin-top:14px;background:#111;display:none}
+#yt iframe{width:100%;height:100%}
+#aud{width:100%;margin-top:14px;display:none}
+.now{margin-top:12px;font-size:13px;color:var(--mute);text-align:center}
+
+/* call overlay */
+#callUI{position:fixed;inset:0;z-index:30;background:linear-gradient(180deg,#2b1055,#000 85%);display:none;flex-direction:column;align-items:center;justify-content:space-between;padding:calc(70px + env(safe-area-inset-top)) 24px calc(50px + env(safe-area-inset-bottom))}
+#callUI.on{display:flex}
+.cmid{text-align:center;display:flex;flex-direction:column;align-items:center;gap:10px}
+.cmid b{font-size:26px;font-weight:600}.cmid span{color:#ddd;font-size:15px}
+.pulse{border-radius:50%;animation:pulse 1.6s infinite}
+@keyframes pulse{0%{box-shadow:0 0 0 0 #c13cd988}100%{box-shadow:0 0 0 38px #c13cd900}}
+.cbtns{display:flex;gap:30px;align-items:center}
+.cb{width:68px;height:68px;border-radius:50%;display:none;align-items:center;justify-content:center;background:#ffffff26;color:#fff}
+.cb.show{display:flex}
+.cb.red{background:var(--bad)}.cb.green{background:var(--ok)}.cb.sel{background:#fff;color:#000}
+.cb svg{width:30px;height:30px}
+
+#toast{position:fixed;top:calc(14px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);background:#333;padding:10px 16px;border-radius:12px;font-size:14px;display:none;z-index:50;max-width:90%;text-align:center}
+</style>
+</head>
+<body>
+<div id="toast"></div>
+
+<!-- LOGIN -->
+<div class="screen on" id="sLogin">
+  <div class="login">
+    <div class="logo">Duo</div>
+    <p id="lp"></p>
+    <div class="field" id="fEmail"><input id="email" type="email" placeholder="email" autocapitalize="none" autocomplete="email" style="width:100%"></div>
+    <div class="field" id="fCode" hidden><input id="code" inputmode="numeric" maxlength="6" placeholder="6 digit code" autocomplete="one-time-code" style="width:100%"></div>
+    <div class="field" id="fUser" hidden><input id="uname" placeholder="unique username" autocapitalize="none" autocomplete="off" style="width:100%"></div>
+    <p id="uhint" style="min-height:18px;margin:-4px 0 12px"></p>
+    <button class="btn" id="go"></button>
+  </div>
+</div>
+
+<!-- PROFILE LINK -->
+<div class="screen" id="sProf">
+  <div class="login">
+    <div class="logo">Duo</div>
+    <div id="pAv" style="display:flex;justify-content:center;margin:10px 0"></div>
+    <h2 id="pName"></h2><p id="pSub" style="margin-top:6px"></p>
+    <button class="btn" id="pMsg">Send message</button>
+  </div>
+</div>
+
+<!-- HOME -->
+<div class="screen" id="sHome">
+  <div class="top"><h1 id="meName"></h1><div><button id="plink" style="color:var(--blue);font-weight:600;font-size:14px;padding:8px">Profile link</button><button id="out" style="color:var(--mute);font-size:14px;padding:8px">Logout</button></div></div>
+  <div class="search">
+    <input id="friend" placeholder="Search by username" autocapitalize="none" autocomplete="off">
+    <button id="conn">Connect</button>
+  </div>
+  <div id="res"></div>
+  <div class="sec">Messages</div>
+  <div class="list" id="chats"></div>
+  <div class="hint">Both of you need to keep the app open</div>
+</div>
+
+<!-- CHAT -->
+<div class="screen" id="sChat">
+  <div class="chead">
+    <button class="ib" id="back"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
+    <div id="chAv"></div>
+    <div class="who"><b id="chName"></b><span id="chStat"></span></div>
+    <button class="ib" id="callBtn"><svg viewBox="0 0 24 24"><path d="M5 4h4l2 5-2.5 1.5a11 11 0 005 5L15 13l5 2v4a2 2 0 01-2 2A16 16 0 013 6a2 2 0 012-2z"/></svg></button>
+    <button class="ib" id="jamBtn"><svg viewBox="0 0 24 24"><path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/></svg></button>
+  </div>
+  <div class="jambar" id="jamBar"><div class="eq"><u></u><u></u><u></u></div><span>Jam is playing · open</span></div>
+  <div class="msgs" id="msgs"></div>
+  <div class="bar">
+    <button class="cam" id="barJam"><svg viewBox="0 0 24 24"><path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/></svg></button>
+    <input id="txt" placeholder="Message..." autocomplete="off">
+    <button class="snd" id="send">❤️</button>
+  </div>
+</div>
+
+<!-- JAM SHEET -->
+<div class="back" id="back2"></div>
+<div class="sheet" id="sheet">
+  <div class="grab"></div>
+  <h2>Jam 🎧</h2>
+  <div class="sub" id="jamSub">Listen to music together. Play and pause stay in sync</div>
+  <div class="pair" id="pair"></div>
+  <div class="jrow"><input id="murl" placeholder="Paste a YouTube or mp3 link"><button id="mplay">Start</button></div>
+  <div id="yt"></div>
+  <audio id="aud" controls></audio>
+  <div class="now" id="now"></div>
+</div>
+
+<!-- CALL -->
+<div id="callUI">
+  <div class="cmid"><div id="cAv"></div><b id="cName"></b><span id="cStat"></span></div>
+  <div class="cbtns">
+    <button class="cb" id="muteB"><svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0014 0M12 18v3"/></svg></button>
+    <button class="cb green" id="acc"><svg viewBox="0 0 24 24"><path d="M5 4h4l2 5-2.5 1.5a11 11 0 005 5L15 13l5 2v4a2 2 0 01-2 2A16 16 0 013 6a2 2 0 012-2z"/></svg></button>
+    <button class="cb red" id="endB"><svg viewBox="0 0 24 24"><path d="M5 4h4l2 5-2.5 1.5a11 11 0 005 5L15 13l5 2v4a2 2 0 01-2 2A16 16 0 013 6a2 2 0 012-2z" transform="rotate(135 12 12)"/></svg></button>
+  </div>
+</div>
+<audio id="remoteAudio" autoplay playsinline></audio>
+
+<script>
+const $=id=>document.getElementById(id);
+const PRE='duo-';
+let me,peer,cur=null,conns={},call=null,localStream=null,pendingCall=null,callWith=null,tI=null,tStart=0,muted=false,jamOn=false;
+
+const GR=[['#feda75','#d62976'],['#962fbf','#4f5bd5'],['#fa7e1e','#d62976'],['#00c6ff','#7b2ff7'],['#11998e','#38ef7d']];
+function av(n,sz,pulse){
+  const g=GR[[...n].reduce((a,c)=>a+c.charCodeAt(0),0)%GR.length];
+  return `<div class="av ${pulse?'pulse':''}" style="width:${sz}px;height:${sz}px;font-size:${sz*.42}px;background:linear-gradient(135deg,${g[0]},${g[1]})">${n[0].toUpperCase()}</div>`;
+}
+function toast(t){const e=$('toast');e.textContent=t;e.style.display='block';clearTimeout(toast.t);toast.t=setTimeout(()=>e.style.display='none',3000)}
+function show(id){document.querySelectorAll('.screen').forEach(s=>s.classList.remove('on'));$(id).classList.add('on')}
+const clean=s=>s.toLowerCase().trim().replace(/[^a-z0-9_]/g,'');
+const hist=n=>JSON.parse(localStorage.getItem('duo_h_'+n)||'[]');
+const saveH=(n,h)=>localStorage.setItem('duo_h_'+n,JSON.stringify(h.slice(-200)));
+const online=n=>!!(conns[n]&&conns[n].open);
+
+/* ---------- CONFIG: add your Supabase values here ---------- */
+const SUPABASE_URL='';       // Supabase > Project Settings > API > Project URL
+const SUPABASE_ANON_KEY='';  // anon public key (never put the service_role key here)
+const sb=(typeof supabase!=='undefined'&&SUPABASE_URL&&SUPABASE_ANON_KEY)?supabase.createClient(SUPABASE_URL,SUPABASE_ANON_KEY):null;
+let user=null,step='email',pm=location.pathname.match(/^\/@([a-z0-9_]{3,20})\/?$/);
+
+/* ---------- LOGIN: real email OTP ---------- */
+function stepUI(x){step=x;
+  $('fEmail').hidden=x!=='email';$('fCode').hidden=x!=='code';$('fUser').hidden=x!=='user';
+  $('lp').textContent={email:'Enter your email and we will send you a code.',code:'Enter the 6-digit code sent to your email.',user:'Choose your unique username.'}[x];
+  $('go').textContent={email:'Send code',code:'Verify',user:'Start'}[x];$('go').disabled=false}
+async function afterLogin(){
+  const {data:p}=await sb.from('profiles').select('username').eq('id',user.id).maybeSingle();
+  p?startPeer(p.username):stepUI('user')}
+$('go').onclick=async()=>{
+  if(!sb){toast('Setup needed: add your Supabase URL and key in index.html');return}
+  $('go').disabled=true;const em=$('email').value.trim().toLowerCase();
+  try{
+    if(step==='email'){
+      const {error}=await sb.auth.signInWithOtp({email:em,options:{shouldCreateUser:true}});
+      if(error)throw error;toast('Code sent, check your email');stepUI('code')
+    }else if(step==='code'){
+      const {data,error}=await sb.auth.verifyOtp({email:em,token:$('code').value.trim(),type:'email'});
+      if(error)throw error;user=data.user;await afterLogin()
+    }else{
+      const n=clean($('uname').value);
+      if(n.length<3||n.length>20){toast('Username must be 3 to 20 characters');$('go').disabled=false;return}
+      const {error}=await sb.from('profiles').insert({id:user.id,username:n});
+      if(error)throw error;startPeer(n)}
+  }catch(e){$('go').disabled=false;toast(e.code==='23505'?'This username is already taken':(e.message||'Error'))}
+};
+['email','code','uname'].forEach(k=>$(k).onkeydown=e=>{if(e.key==='Enter')$('go').click()});
+let ut;$('uname').oninput=()=>{clearTimeout(ut);const n=clean($('uname').value),h=$('uhint');
+  if(n.length<3){h.textContent='';return}
+  ut=setTimeout(async()=>{const {data}=await sb.from('profiles').select('id').eq('username',n).maybeSingle();
+    h.textContent=data?'This username is already taken':'Available';h.style.color=data?'var(--bad)':'var(--ok)'},350)};
+$('out').onclick=async()=>{await sb.auth.signOut();location.href='/'};
+$('plink').onclick=()=>navigator.clipboard.writeText(location.origin+'/@'+me).then(()=>toast('Profile link copied'),()=>toast(location.origin+'/@'+me));
+
+/* ---------- PROFILE LINK (/@username) ---------- */
+async function showProfile(u){
+  show('sProf');
+  const {data}=sb?await sb.from('profiles').select('username').eq('username',u).maybeSingle():{};
+  if(!data){$('pName').textContent='User not found';$('pMsg').style.display='none';return}
+  $('pAv').innerHTML=av(u,96);$('pName').textContent='@'+u;$('pSub').textContent='On Duo';
+  $('pMsg').onclick=()=>{
+    if(!me){toast('Please log in first');pm=null;show('sLogin');return}
+    pm=null;history.replaceState(null,'','/');$('friend').value=u;show('sHome');$('conn').click()}}
+
+/* ---------- SEARCH: real registered users only ---------- */
+let st;$('friend').oninput=()=>{clearTimeout(st);const q=clean($('friend').value),R=$('res');
+  if(q.length<2){R.innerHTML='';return}
+  st=setTimeout(async()=>{
+    const {data}=await sb.from('profiles').select('username').ilike('username',q.replace(/_/g,'\\_')+'%').neq('username',me).limit(6);
+    R.innerHTML='';
+    (data||[]).forEach(u=>{const d=document.createElement('div');d.className='item';
+      d.innerHTML=`<div class="ring">${av(u.username,44)}</div><div class="t"><b>${u.username}</b><span class="s">Tap to connect</span></div>`;
+      d.onclick=()=>{$('friend').value=u.username;R.innerHTML='';$('conn').click()};R.appendChild(d)});
+    if(!data||!data.length)R.innerHTML='<div class="empty" style="padding:14px">No users found</div>'},300)};
+
+/* ---------- START ---------- */
+stepUI('email');
+(async()=>{
+  if(!sb){toast('Setup needed: add your Supabase URL and key');return}
+  if(pm)showProfile(pm[1]);
+  const {data}=await sb.auth.getSession();
+  if(data.session){user=data.session.user;await afterLogin()}
+})();
+
+/* ---------- PEER (calls + jam, still P2P) ---------- */
+function startPeer(name){
+  name=clean(name);
+  $('go').disabled=true;
+  peer=new Peer(PRE+name);
+  peer.on('open',()=>{
+    me=name;
+    $('meName').textContent=me;if(!pm)show('sHome');renderChats();
+  });
+  peer.on('error',e=>{
+    $('go').disabled=false;
+    if(e.type==='unavailable-id')toast('This username is in use right now, try another one');
+    else if(e.type==='peer-unavailable')toast('That user is not online right now');
+    else toast('Error: '+e.type);
+  });
+  peer.on('connection',setupConn);
+  peer.on('call',c=>{
+    if(call){c.close();return}
+    pendingCall=c;callWith=c.peer.slice(PRE.length);
+    callUI('incoming');
+  });
+}
+/* ---------- CONNECT / HOME ---------- */
+$('conn').onclick=async()=>{
+  const f=clean($('friend').value);
+  if(!f||f===me){toast('Enter a valid username');return}
+  const {data:ex}=await sb.from('profiles').select('username').eq('username',f).maybeSingle();
+  if(!ex){toast('No user found with this username');return}
+  if(online(f)){$('friend').value='';openChat(f);return}
+  const c=peer.connect(PRE+f,{reliable:true});
+  setupConn(c,true);toast('Connecting...');
+};
+$('friend').onkeydown=e=>{if(e.key==='Enter')$('conn').click()};
+function setupConn(c,mine){
+  const f=c.peer.slice(PRE.length);
+  c.on('open',()=>{
+    conns[f]=c;renderChats();updStat();
+    if(mine){$('friend').value='';openChat(f)}else toast('@'+f+' is online');
+  });
+  c.on('data',d=>onData(f,d));
+  c.on('close',()=>{delete conns[f];renderChats();updStat()});
+}
+function renderChats(){
+  const names=[...new Set([...Object.keys(conns),...Object.keys(localStorage).filter(k=>k.startsWith('duo_h_')).map(k=>k.slice(6))])];
+  const L=$('chats');
+  if(!names.length){L.innerHTML='<div class="empty">No chats yet.<br>Search for a username above and tap Connect.</div>';return}
+  L.innerHTML='';
+  names.forEach(n=>{
+    const h=hist(n).filter(x=>!x.sys),l=h[h.length-1];
+    const d=document.createElement('div');d.className='item';
+    d.innerHTML=`<div class="ring">${av(n,56)}${online(n)?'<i></i>':''}</div><div class="t"><b>${n}</b><span class="s">${l?(l.me?'You: ':'')+esc(l.text):(online(n)?'Active now':'Offline')}</span></div>`;
+    d.onclick=()=>openChat(n);L.appendChild(d);
+  });
+}
+const esc=s=>s.replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
+
+/* ---------- CHAT ---------- */
+function updStat(){if(cur){$('chStat').textContent=online(cur)?'Active now':'Offline';$('chStat').style.color=online(cur)?'#31d158':''}}
+function openChat(f){
+  cur=f;show('sChat');
+  $('chAv').innerHTML=av(f,38);$('chName').textContent=f;updStat();
+  $('pair').innerHTML=av(me,56)+av(f,56);
+  const M=$('msgs');
+  M.innerHTML=`<div class="hero">${av(f,84)}<b>${f}</b><span>A private chat just for the two of you</span></div>`;
+  hist(f).forEach(m=>bubble(m));
+  M.scrollTop=M.scrollHeight;
+}
+$('back').onclick=()=>{cur=null;show('sHome');renderChats()};
+function bubble(m){
+  const d=document.createElement('div');
+  if(m.sys){d.className='sys';d.textContent=m.text}
+  else{d.className='m '+(m.me?'me':'them')+(m.text==='❤️'?' big':'');d.textContent=m.text}
+  const b=$('msgs');b.appendChild(d);b.scrollTop=b.scrollHeight;
+}
+function addMsg(f,m){const h=hist(f);h.push(m);saveH(f,h);if(cur===f)bubble(m)}
+function send(obj){const c=conns[cur];if(c&&c.open){c.send(obj);return true}toast('Your friend is offline');return false}
+function sendMsg(){
+  const t=$('txt').value.trim()||'❤️';
+  if(send({t:'msg',text:t})){addMsg(cur,{me:1,text:t});$('txt').value='';tog()}
+}
+function tog(){$('send').textContent=$('txt').value.trim()?'Send':'❤️'}
+$('txt').oninput=tog;
+$('send').onclick=sendMsg;
+$('txt').onkeydown=e=>{if(e.key==='Enter')sendMsg()};
+
+function onData(f,d){
+  if(d.t==='msg'){
+    addMsg(f,{me:0,text:d.text});
+    if(cur!==f){toast('@'+f+': '+d.text);renderChats()}
+  }else if(d.t==='music')onMusic(f,d);
+}
+
+/* ---------- CALL ---------- */
+function callUI(state){
+  const U=$('callUI');U.classList.add('on');
+  $('cAv').innerHTML=av(callWith,130,state!=='active');
+  $('cName').textContent=callWith;
+  $('acc').classList.toggle('show',state==='incoming');
+  $('muteB').classList.toggle('show',state!=='incoming');
+  $('endB').classList.add('show');
+  $('cStat').textContent=state==='incoming'?'Duo audio call...':state==='calling'?'Calling...':'00:00';
+}
+async function getMic(){
+  if(!localStream)localStream=await navigator.mediaDevices.getUserMedia({audio:true});
+  return localStream;
+}
+function attachCall(c){
+  call=c;
+  c.on('stream',s=>{
+    $('remoteAudio').srcObject=s;$('remoteAudio').play().catch(()=>{});
+    callUI('active');tStart=Date.now();clearInterval(tI);
+    tI=setInterval(()=>{const s=Math.floor((Date.now()-tStart)/1000);$('cStat').textContent=String(Math.floor(s/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0')},1000);
+  });
+  c.on('close',()=>endCall(false));
+}
+function endCall(hangup){
+  const dur=tStart?Math.floor((Date.now()-tStart)/1000):0;
+  clearInterval(tI);tStart=0;
+  if(call&&hangup){try{call.close()}catch(e){}}
+  if(callWith){addMsg(callWith,{sys:1,text:dur?`📞 Call ended · ${Math.floor(dur/60)}m ${dur%60}s`:'📞 Missed call'})}
+  call=null;pendingCall=null;callWith=null;muted=false;$('muteB').classList.remove('sel');
+  $('callUI').classList.remove('on');$('remoteAudio').srcObject=null;
+}
+$('callBtn').onclick=async()=>{
+  if(!online(cur)){toast('Your friend is offline');return}
+  try{const s=await getMic();callWith=cur;callUI('calling');attachCall(peer.call(PRE+cur,s))}
+  catch(e){toast('Please allow microphone access');callWith=null}
+};
+$('acc').onclick=async()=>{
+  try{const s=await getMic();pendingCall.answer(s);attachCall(pendingCall);callUI('calling');if(cur!==callWith)openChat(callWith)}
+  catch(e){toast('Please allow microphone access');endCall(true)}
+};
+$('endB').onclick=()=>{if(pendingCall&&!call){pendingCall.close();endCall(false)}else endCall(true)};
+$('muteB').onclick=()=>{
+  muted=!muted;if(localStream)localStream.getAudioTracks().forEach(t=>t.enabled=!muted);
+  $('muteB').classList.toggle('sel',muted);
+};
+
+/* ---------- JAM ---------- */
+let yt=null,remote=false,mode=null;
+const aud=$('aud');
+function sheet(on){$('sheet').classList.toggle('on',on);$('back2').classList.toggle('on',on)}
+$('jamBtn').onclick=()=>sheet(true);$('barJam').onclick=()=>sheet(true);
+$('jamBar').onclick=()=>sheet(true);$('back2').onclick=()=>sheet(false);
+function jamState(on,label){
+  jamOn=on;$('jamBar').classList.toggle('on',on);$('jamBtn').classList.toggle('on',on);
+  if(label)$('now').textContent=label;
+}
+function ytId(u){const m=u.match(/(?:v=|youtu\.be\/|embed\/|shorts\/)([\w-]{11})/);return m?m[1]:null}
+function loadYT(cb){
+  if(window.YT&&YT.Player)return cb();
+  window.onYouTubeIframeAPIReady=cb;
+  const s=document.createElement('script');s.src='https://www.youtube.com/iframe_api';document.head.appendChild(s);
+}
+function makeYT(id){
+  aud.style.display='none';aud.pause();$('yt').style.display='block';mode='yt';
+  loadYT(()=>{
+    if(yt){remote=true;yt.loadVideoById(id);setTimeout(()=>remote=false,1000);return}
+    yt=new YT.Player('yt',{videoId:id,playerVars:{playsinline:1,autoplay:1},events:{
+      onStateChange:e=>{
+        if(remote)return;
+        if(e.data===1)send({t:'music',a:'play',time:yt.getCurrentTime()});
+        if(e.data===2)send({t:'music',a:'pause',time:yt.getCurrentTime()});
+      }}});
+  });
+}
+function makeAudio(url){
+  if(yt&&yt.pauseVideo)yt.pauseVideo();
+  mode='aud';$('yt').style.display='none';aud.style.display='block';aud.src=url;
+}
+$('mplay').onclick=()=>{
+  const u=$('murl').value.trim();if(!u)return;
+  if(!online(cur)){toast('Your friend is offline');return}
+  const id=ytId(u);
+  if(id){makeYT(id);send({t:'music',a:'load',kind:'yt',id})}
+  else{makeAudio(u);send({t:'music',a:'load',kind:'aud',url:u})}
+  jamState(true,'You are both listening together');
+};
+aud.onplay=()=>{if(!remote)send({t:'music',a:'play',time:aud.currentTime})};
+aud.onpause=()=>{if(!remote)send({t:'music',a:'pause',time:aud.currentTime})};
+aud.onseeked=()=>{if(!remote&&!aud.paused)send({t:'music',a:'play',time:aud.currentTime})};
+function onMusic(f,d){
+  if(cur!==f)openChat(f);
+  remote=true;setTimeout(()=>remote=false,1000);
+  if(d.a==='load'){
+    d.kind==='yt'?makeYT(d.id):makeAudio(d.url);
+    $('murl').value=d.kind==='yt'?'https://youtu.be/'+d.id:d.url;
+    jamState(true,'@'+f+' started a Jam');toast('🎧 @'+f+' started a Jam');
+  }else if(mode==='yt'&&yt&&yt.seekTo){
+    if(d.a==='play'){yt.seekTo(d.time,true);yt.playVideo()}
+    if(d.a==='pause'){yt.seekTo(d.time,true);yt.pauseVideo()}
+  }else if(mode==='aud'){
+    aud.currentTime=d.time;
+    d.a==='play'?aud.play().catch(()=>toast('Tap play (blocked by your browser)')):aud.pause();
+  }
+}
+</script>
+</body>
+</html>
